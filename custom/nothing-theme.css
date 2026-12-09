@@ -1,0 +1,326 @@
+/* ==========================================================================
+ * DotLink — Nothing OS Inspired Theme Overlay
+ * Pure OLED black surfaces, 1px industrial hairlines, stark white controls,
+ * Nothing Red (#D71921) accents, and bundled offline Doto / JetBrains Mono.
+ * ========================================================================== */
+
+@font-face {
+  font-family: "Doto";
+  src: url("./fonts/doto.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/jetbrains_mono.ttf") format("truetype");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --nothing-red: #d71921;
+  --nothing-red-soft: rgba(215, 25, 33, 0.16);
+
+  /* Stark monochrome primary tokens */
+  --primary: #ffffff;
+  --on-primary: #000000;
+  --primary-container: #ffffff;
+  --on-primary-container: #000000;
+  --on-primary-container-variant: #262626;
+  --primary-dim: rgba(255, 255, 255, 0.35);
+
+  /* Status colors */
+  --running: #32d74b;
+  --on-running: #000000;
+  --running-container: rgba(50, 215, 75, 0.16);
+  --on-running-container: #7cf292;
+  --running-accent: rgba(50, 215, 75, 0.16);
+
+  --warn: #ffd60a;
+  --warn-container: rgba(255, 214, 10, 0.16);
+  --on-warn-container: #ffe766;
+  --warn-accent: rgba(255, 214, 10, 0.14);
+
+  --error: #d71921;
+  --on-error: #ffffff;
+  --error-container: rgba(215, 25, 33, 0.22);
+  --on-error-container: #ff8a8e;
+
+  /* True OLED black + neutral matte grays */
+  --bg: #000000;
+  --surface-dim: #000000;
+  --surface: #070707;
+  --sc-lowest: #050505;
+  --sc-low: #0d0d0d;
+  --sc: #131313;
+  --sc-high: #1b1b1b;
+  --sc-highest: #252525;
+
+  --on-surface: #ffffff;
+  --on-surface-variant: #a1a1aa;
+  --on-surface-faint: #6b6b73;
+
+  --outline: #52525b;
+  --outline-variant: rgba(255, 255, 255, 0.13);
+  --hairline: rgba(255, 255, 255, 0.11);
+
+  --font-display: "Doto", "JetBrains Mono", ui-monospace, monospace;
+  --font-ui: "Inter", "Roboto", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --card-radius: 20px;
+}
+
+body {
+  background: #000000;
+  color: var(--on-surface);
+}
+
+/* Subtle dot-matrix canvas texture on the app shell */
+.device {
+  background-color: #000000;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Nothing OS Dot-Matrix headers */
+.appbar.lg .appbar-title {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.appbar.lg .appbar-title::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nothing-red);
+  flex: 0 0 auto;
+  box-shadow: 0 0 10px rgba(215, 25, 33, 0.65);
+}
+
+.appbar-title {
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
+}
+
+.section-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--on-surface-faint);
+}
+
+/* Crisp industrial cards */
+.card {
+  background: rgba(13, 13, 13, 0.94);
+  border: 1px solid var(--hairline);
+}
+
+.card.flat {
+  background: #070707;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.card.tonal {
+  background: linear-gradient(180deg, #121212 0%, #0a0a0a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* Stopped state uses signature Nothing Red indicator dot */
+.state-dot.stop,
+.state-dot.stopped {
+  background: var(--nothing-red);
+  box-shadow: 0 0 8px rgba(215, 25, 33, 0.55);
+}
+
+/* Stark monochrome & Nothing Red buttons */
+.btn-filled {
+  background: #ffffff;
+  color: #000000;
+  font-weight: 700;
+}
+
+.btn-filled:hover {
+  filter: none;
+  background: #e8e8e8;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.btn-tonal {
+  background: #1b1b1b;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.btn-tonal:hover {
+  background: #262626;
+}
+
+.btn-outline {
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.btn-text {
+  color: #ffffff;
+}
+
+.btn-error {
+  background: var(--nothing-red);
+  color: #ffffff;
+}
+
+/* Signature Nothing Red FAB */
+.fab {
+  background: var(--nothing-red);
+  color: #ffffff;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 10px 28px -6px rgba(215, 25, 33, 0.55);
+}
+
+.fab:hover {
+  filter: brightness(1.08);
+}
+
+/* Switches */
+.switch {
+  background: #141414;
+  border: 1.5px solid #52525b;
+}
+
+.switch::after {
+  background: #a1a1aa;
+}
+
+.switch.on {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+.switch.on::after {
+  background: #000000;
+}
+
+/* Chips & segmented controls */
+.chip.active {
+  background: #ffffff;
+  color: #000000;
+  font-weight: 600;
+}
+
+.segmented {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.segmented button.active {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* Bottom navigation & Desktop nav rail */
+.botnav {
+  background: rgba(8, 8, 8, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.botnav-item.active .botnav-pill {
+  background: #ffffff;
+}
+
+.botnav-item.active .botnav-pill .material-symbols-rounded {
+  color: #000000;
+}
+
+.nav-row.selected {
+  background: #ffffff;
+}
+
+.nav-row.selected .lr-title,
+.nav-row.selected .lr-sub {
+  color: #000000;
+}
+
+/* Inputs, sheets, dialogs */
+.input,
+.select-trigger,
+textarea.input {
+  background: #0e0e0e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+}
+
+.input:focus,
+textarea.input:focus {
+  border-bottom-color: var(--nothing-red);
+  background-color: #141414;
+}
+
+.sheet {
+  background: #0d0d0d;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.dialog {
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.select-menu {
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.select-option.selected {
+  background: #ffffff;
+  color: #000000;
+}
+
+.picker-row {
+  background: #0a0a0a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.picker-row.selected {
+  background: #ffffff;
+  color: #000000;
+}
+
+.picker-row.selected .picker-row-name,
+.picker-row.selected .picker-check {
+  color: #000000;
+}
+
+/* Protocol & engine badges in monochrome industrial look */
+.tag {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #161616;
+  color: #e4e4e7;
+}
+
+.tag.engine-sing-box,
+.tag.engine-xray {
+  background: #121212;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.progress > i {
+  background: var(--nothing-red);
+}
+
+.snackbar {
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}

@@ -1,0 +1,6 @@
+work/
+overlay/
+build/
+release-files/
+*.zip
+*.sha256

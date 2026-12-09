@@ -1,0 +1,266 @@
+name: DotLink Auto-Sync & Release
+
+on:
+  schedule:
+    - cron: "0 */6 * * *" # Check upstream every 6 hours
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Upstream Kasumi-Proxy tag to build (blank = latest release)"
+        required: false
+        default: ""
+      force:
+        description: "Force rebuild even if this tag is already released"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dotlink-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      should_build: ${{ steps.resolve.outputs.should_build }}
+    steps:
+      - name: Check upstream release vs DotLink releases
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.upstream_tag }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          else
+            tag=$(gh release view --repo loss-and-quick/Kasumi-Proxy --json tagName -q .tagName)
+          fi
+
+          should_build=false
+          if [ "$FORCE" = "true" ]; then
+            should_build=true
+          elif ! gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            should_build=true
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "should_build=$should_build" >> "$GITHUB_OUTPUT"
+          echo "Resolved upstream tag: $tag | should_build=$should_build"
+
+  module:
+    needs: check
+    if: needs.check.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout DotLink overlay
+        uses: actions/checkout@v4
+        with:
+          path: overlay
+
+      - name: Checkout upstream Kasumi-Proxy at ${{ needs.check.outputs.tag }}
+        uses: actions/checkout@v4
+        with:
+          repository: loss-and-quick/Kasumi-Proxy
+          ref: ${{ needs.check.outputs.tag }}
+          path: work
+
+      - name: Apply DotLink overlay (Nothing OS theme + rebrand + split CPU)
+        env:
+          DOTLINK_REPO: ${{ github.repository }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+        run: bash overlay/custom/apply.sh work
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v14
+        with:
+          extra-conf: |
+            accept-flake-config = true
+
+      - name: Cachix
+        uses: cachix/cachix-action@v17
+        with:
+          name: kasumi-proxy
+
+      - name: Validate i18n & build split Android module zips
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          cd work
+          nix develop .#android --command bash -euo pipefail -c '
+            bun install --frozen-lockfile
+            bun run frontend/scripts/check-i18n.ts
+            scripts/package-release.sh
+            scripts/gen-update-json.sh "${GITHUB_REPOSITORY}"
+          '
+
+      - name: Stage module artifacts & manifests
+        run: |
+          mkdir -p artifacts/manifests
+          cp work/build/*.zip work/build/*.zip.sha256 artifacts/
+          cp work/update-arm64.json work/update-x86_64.json work/update.json work/CHANGELOG.md artifacts/manifests/
+
+      - name: Upload Android module artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotlink-module-artifacts
+          path: artifacts/**
+          retention-days: 1
+
+  windows:
+    needs: check
+    if: needs.check.outputs.should_build == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout DotLink overlay
+        uses: actions/checkout@v4
+        with:
+          path: overlay
+
+      - name: Checkout upstream Kasumi-Proxy at ${{ needs.check.outputs.tag }}
+        uses: actions/checkout@v4
+        with:
+          repository: loss-and-quick/Kasumi-Proxy
+          ref: ${{ needs.check.outputs.tag }}
+          path: work
+
+      - name: Apply DotLink overlay
+        shell: bash
+        env:
+          DOTLINK_REPO: ${{ github.repository }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+        run: bash overlay/custom/apply.sh work
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: work
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Tauri CLI
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli@2.12.0
+
+      - name: Build UI & fetch Windows cores
+        shell: bash
+        run: |
+          cd work
+          bun install --frozen-lockfile
+          ( cd frontend && bun run build )
+          scripts/fetch-binaries.sh desktop x86_64-pc-windows-msvc
+
+      - name: Build Windows installers (NSIS + MSI)
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          cd work
+          ver=$(scripts/app-version.sh)
+          cargo tauri build --verbose --target x86_64-pc-windows-msvc \
+            --config src-tauri/tauri.bundle.conf.json \
+            --config "{\"version\":\"$ver\"}"
+
+      - name: Collect installers & build portable zip
+        shell: bash
+        run: |
+          cd work
+          mkdir -p dist
+          find target/x86_64-pc-windows-msvc/release/bundle -type f \
+            \( -name '*-setup.exe' -o -name '*.msi' -o -name '*.sig' \) \
+            -exec cp {} dist/ \;
+
+          out="dist/portable/DotLink"
+          mkdir -p "$out"
+          cp target/x86_64-pc-windows-msvc/release/kasumi-desktop.exe "$out/kasumi-desktop.exe"
+          cp target/x86_64-pc-windows-msvc/release/kasumi-helper.exe "$out/kasumi-helper.exe"
+          for c in xray sing-box tun2socks hev-socks5-tunnel; do
+            cp "src-tauri/binaries/${c}-x86_64-pc-windows-msvc.exe" "$out/${c}.exe"
+          done
+          cp src-tauri/binaries/wintun.dll "$out/"
+          cp src-tauri/binaries/libcronet.dll "$out/"
+          cp src-tauri/binaries/msys-2.0.dll "$out/"
+          : > "$out/portable.dat"
+
+          name=$(scripts/artifact-name.sh windows-portable)
+          ( cd dist/portable && 7z a -tzip "../$name" DotLink >/dev/null )
+          rm -rf dist/portable
+
+          sig=$(find dist -maxdepth 1 -name '*-setup.exe.sig' | head -1 || true)
+          if [ -n "$sig" ]; then
+            asset=$(basename "${sig%.sig}" | tr ' ' '.')
+            tag="${{ needs.check.outputs.tag }}"
+            url="https://github.com/${{ github.repository }}/releases/download/${tag}/${asset}"
+            jq -n \
+              --arg version "${tag#v}" \
+              --arg pub "$(date -u +%FT%TZ)" \
+              --arg sig "$(cat "$sig")" \
+              --arg url "$url" \
+              '{version: $version, pub_date: $pub, platforms: {"windows-x86_64": {signature: $sig, url: $url}}}' \
+              > dist/latest.json
+          fi
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotlink-windows-artifacts
+          path: work/dist/*
+          retention-days: 1
+
+  publish:
+    needs: [check, module, windows]
+    if: needs.check.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout DotLink repo
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+
+      - name: Update OTA manifests on main
+        run: |
+          cp release-files/dotlink-module-artifacts/manifests/update-arm64.json ./
+          cp release-files/dotlink-module-artifacts/manifests/update-x86_64.json ./
+          cp release-files/dotlink-module-artifacts/manifests/update.json ./
+          cp release-files/dotlink-module-artifacts/manifests/CHANGELOG.md ./
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update-arm64.json update-x86_64.json update.json CHANGELOG.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): sync DotLink ${{ needs.check.outputs.tag }}"
+            git push
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.check.outputs.tag }}
+          name: DotLink ${{ needs.check.outputs.tag }}
+          body: |
+            Automated **DotLink** release synced from upstream `loss-and-quick/Kasumi-Proxy` `${{ needs.check.outputs.tag }}`.
+
+            ### Downloads
+            - **Android (ARM64 — most phones):** `dotlink-module-arm64-v8a-${{ needs.check.outputs.tag }}.zip`
+            - **Android (x86_64 — emulators/tablets):** `dotlink-module-x86_64-${{ needs.check.outputs.tag }}.zip`
+            - **Windows Installer / Portable:** `DotLink_*_x64-setup.exe`, `.msi`, `dotlink-windows-portable-${{ needs.check.outputs.tag }}.zip`
+          files: |
+            release-files/dotlink-module-artifacts/*.zip
+            release-files/dotlink-module-artifacts/*.sha256
+            release-files/dotlink-windows-artifacts/*
