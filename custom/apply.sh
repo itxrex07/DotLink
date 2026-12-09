@@ -207,15 +207,21 @@ target = Path(sys.argv[1])
 pt_path = target / "frontend/src/features/profiles/ProfilesToolbar.tsx"
 pt = pt_path.read_text(encoding="utf-8")
 
+old_imp = 'import { AppBar, Btn, Card, Chip, GroupPicker, Icon, IconBtn } from "../../components";'
+if old_imp not in pt:
+    raise SystemExit("Failed to match ProfilesToolbar components import")
 pt = pt.replace(
-    'import { AppBar, Btn, Card, Chip, GroupPicker, Icon, IconBtn } from "../../components";',
+    old_imp,
     'import { useState } from "react";\nimport {\n  AppBar,\n  Btn,\n  Card,\n  Chip,\n  GroupPicker,\n  Icon,\n  IconBtn,\n  SectionLabel,\n  Sheet,\n  SheetAction,\n} from "../../components";',
     1,
 )
 
+old_bulk = '  const bulkDisabled = selectedCount === 0;\n'
+if old_bulk not in pt:
+    raise SystemExit("Failed to match bulkDisabled in ProfilesToolbar.tsx")
 pt = pt.replace(
-    '  const bulkDisabled = selectedCount === 0;\n  return (',
-    '  const [menuOpen, setMenuOpen] = useState(false);\n  const bulkDisabled = selectedCount === 0;\n  return (',
+    old_bulk,
+    '  const [menuOpen, setMenuOpen] = useState(false);\n  const bulkDisabled = selectedCount === 0;\n',
     1,
 )
 
