@@ -108,6 +108,9 @@ updater = conf.setdefault("plugins", {}).setdefault("updater", {})
 updater["endpoints"] = [f"https://github.com/{repo}/releases/latest/download/latest.json"]
 if pubkey.strip():
     updater["pubkey"] = pubkey.strip()
+    bundle["createUpdaterArtifacts"] = True
+else:
+    bundle["createUpdaterArtifacts"] = False
 
 conf_path.write_text(json.dumps(conf, indent=2) + "\n", encoding="utf-8")
 

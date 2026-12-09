@@ -166,14 +166,24 @@ jobs:
       - name: Build Windows installers (NSIS + MSI)
         shell: bash
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          SIGN_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          SIGN_PASS: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           cd work
           ver=$(scripts/app-version.sh)
+          extra_cfg=()
+          if [ -n "${SIGN_KEY:-}" ]; then
+            export TAURI_SIGNING_PRIVATE_KEY="$SIGN_KEY"
+            [ -n "${SIGN_PASS:-}" ] && export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$SIGN_PASS"
+            extra_cfg=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          else
+            unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD || true
+            extra_cfg=(--config '{"bundle":{"createUpdaterArtifacts":false}}')
+          fi
           cargo tauri build --verbose --target x86_64-pc-windows-msvc \
             --config src-tauri/tauri.bundle.conf.json \
-            --config "{\"version\":\"$ver\"}"
+            --config "{\"version\":\"$ver\"}" \
+            "${extra_cfg[@]}"
 
       - name: Collect installers & build portable zip
         shell: bash
