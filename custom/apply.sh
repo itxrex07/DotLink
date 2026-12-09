@@ -27,6 +27,7 @@ echo "  repo=$DOTLINK_REPO brand=$BRAND_NAME id=$MODULE_ID"
 # 1. Fonts & Nothing OS CSS theme
 mkdir -p "$TARGET/frontend/src/styles/fonts"
 cp -f "$OVERLAY_ROOT/custom/fonts/doto.ttf" "$TARGET/frontend/src/styles/fonts/doto.ttf"
+cp -f "$OVERLAY_ROOT/custom/fonts/space_grotesk.ttf" "$TARGET/frontend/src/styles/fonts/space_grotesk.ttf"
 cp -f "$OVERLAY_ROOT/custom/fonts/jetbrains_mono.ttf" "$TARGET/frontend/src/styles/fonts/jetbrains_mono.ttf"
 cp -f "$OVERLAY_ROOT/custom/nothing-theme.css" "$TARGET/frontend/src/styles/nothing-theme.css"
 
@@ -56,7 +57,7 @@ for icon_file in "$OVERLAY_ROOT"/custom/icons/*.png "$OVERLAY_ROOT"/custom/icons
   cp -f "$icon_file" "$TARGET/src-tauri/icons/$name"
 done
 
-# 3. HTML title + i18n rebranding (preserves all keys for check-i18n.ts)
+# 3. HTML title + i18n rebranding & Servers rename (preserves all remaining keys for check-i18n.ts)
 python3 - "$TARGET" "$BRAND_NAME" <<'PY'
 import re, sys
 from pathlib import Path
@@ -70,14 +71,31 @@ html.write_text(
     encoding="utf-8",
 )
 
+removed_keys = (
+    "overview.quickActions",
+    "overview.openProfiles",
+    "overview.updateAllSubs",
+    "overview.pingAll",
+    "overview.backupRestore",
+)
+
 i18n_dir = target / "frontend/src/i18n"
 for path in sorted(i18n_dir.glob("*.ts")):
     if path.name in ("index.ts", "messages.ts", "runtime.ts", "types.ts"):
         continue
     src = path.read_text(encoding="utf-8")
-    # Replace brand name occurrences cleanly inside dictionary files
     src = src.replace("Kasumi Proxy", brand)
     src = re.sub(r"\bKasumi\b", brand, src)
+
+    if path.name == "en.ts":
+        src = src.replace('"nav.profiles": "Profiles"', '"nav.profiles": "Servers"')
+        src = src.replace('"profiles.title": "Profiles"', '"profiles.title": "Servers"')
+        src = src.replace('"overview.profilesCounter": "Profiles"', '"overview.profilesCounter": "Servers"')
+
+    # Remove unused quick-action keys so check-i18n.ts stays clean
+    for key in removed_keys:
+        src = re.sub(rf'^\s*"{re.escape(key)}":\s*"[^"]*",?\n', "", src, flags=re.MULTILINE)
+
     path.write_text(src, encoding="utf-8")
 PY
 
@@ -178,36 +196,74 @@ text = text.replace("Kasumi Proxy configuration deployment complete!", f"{brand}
 p.write_text(text, encoding="utf-8")
 PY
 
-# 7. UI Layout Enhancements (Unified Profiles filter row + Nothing OS Home Dashboard)
+# 7. UI Layout Enhancements (Servers 3-dot menu + single Group bar + clean Nothing OS Overview)
 python3 - "$TARGET" <<'PY'
-import sys
+import re, sys
 from pathlib import Path
 
 target = Path(sys.argv[1])
 
-# 7a. ProfilesToolbar.tsx: combine Sort + Group into one compact horizontal row
+# 7a. ProfilesToolbar.tsx: 4 header icons (Search, Test, Add, 3-dot menu) + Sort/Groups/Bulk inside 3-dot Sheet
 pt_path = target / "frontend/src/features/profiles/ProfilesToolbar.tsx"
 pt = pt_path.read_text(encoding="utf-8")
 
-new_filter_block = '''      {/* Unified Sort + Group filter row */}
+pt = pt.replace(
+    'import { AppBar, Btn, Card, Chip, GroupPicker, Icon, IconBtn } from "../../components";',
+    'import { useState } from "react";\nimport {\n  AppBar,\n  Btn,\n  Card,\n  Chip,\n  GroupPicker,\n  Icon,\n  IconBtn,\n  SectionLabel,\n  Sheet,\n  SheetAction,\n} from "../../components";',
+    1,
+)
+
+pt = pt.replace(
+    '  const bulkDisabled = selectedCount === 0;\n  return (',
+    '  const [menuOpen, setMenuOpen] = useState(false);\n  const bulkDisabled = selectedCount === 0;\n  return (',
+    1,
+)
+
+old_actions = '''        actions={
+          <>
+            <IconBtn
+              name={searchOpen ? "search_off" : "search"}
+              title={t("profiles.search")}
+              onClick={onToggleSearch}
+            />
+            <IconBtn name="speed" title={t("profiles.pingAll")} onClick={onOpenPingSheet} />
+            <IconBtn
+              name="folder_managed"
+              title={t("profiles.manageGroups")}
+              onClick={onManageGroups}
+            />
+            <IconBtn
+              name={bulkMode ? "close" : "select_all"}
+              title={bulkMode ? t("profiles.closeBulk") : t("profiles.bulk")}
+              onClick={onToggleBulk}
+            />
+            <IconBtn name="add" title={t("profiles.newProfile")} onClick={onOpenAdd} />
+          </>
+        }'''
+
+new_actions = '''        actions={
+          <>
+            <IconBtn
+              name={searchOpen ? "search_off" : "search"}
+              title={t("profiles.search")}
+              onClick={onToggleSearch}
+            />
+            <IconBtn name="speed" title={t("profiles.pingAll")} onClick={onOpenPingSheet} />
+            <IconBtn name="add" title={t("profiles.newProfile")} onClick={onOpenAdd} />
+            <IconBtn
+              name="more_vert"
+              title={t("profiles.filterSort")}
+              onClick={() => setMenuOpen(true)}
+            />
+          </>
+        }'''
+
+if old_actions not in pt:
+    raise SystemExit("Failed to match ProfilesToolbar actions block")
+pt = pt.replace(old_actions, new_actions, 1)
+
+new_group_only_bar = '''      {/* Single compact Group filter row (Sort moved into 3-dot menu) */}
       <div className="dl-filter-row">
-        <div className="dl-sort-seg" role="group" aria-label={t("profiles.filterSort")}>
-          <button
-            type="button"
-            className={`dl-sort-btn${sort === "name" ? " active" : ""}`}
-            onClick={() => setSort("name")}
-          >
-            {t("profiles.sortName")}
-          </button>
-          <button
-            type="button"
-            className={`dl-sort-btn${sort === "ping" ? " active" : ""}`}
-            onClick={() => setSort("ping")}
-          >
-            {t("profiles.sortPing")}
-          </button>
-        </div>
-        <span className="dl-filter-divider" aria-hidden="true" />
         <div className="dl-group-scroll" role="group" aria-label={t("profiles.filterGroup")}>
           <Chip active={groupFilter === "all"} onClick={() => setGroupFilter("all")}>
             {t("profiles.filterAll")}
@@ -226,21 +282,101 @@ new_filter_block = '''      {/* Unified Sort + Group filter row */}
 
 '''
 
-import re
-pt_new, n = re.subn(
+pt, n = re.subn(
     r'      \{/\* Sort row \*/\}.*?      \{bulkMode && \(',
-    new_filter_block + '      {bulkMode && (',
+    new_group_only_bar + '      {bulkMode && (',
     pt,
     count=1,
     flags=re.DOTALL,
 )
 if n != 1:
     raise SystemExit("Failed to match ProfilesToolbar Sort+Group filter block")
-pt_path.write_text(pt_new, encoding="utf-8")
 
-# 7b. Overview.tsx: Nothing OS Home Dashboard colors, modular telemetry grid & Doto counters
+menu_sheet = '''      <Sheet open={menuOpen} title={t("profiles.title")} onClose={() => setMenuOpen(false)}>
+        <SectionLabel>{t("profiles.filterSort")}</SectionLabel>
+        <div className="segmented" style={{ marginBottom: 14 }}>
+          <button
+            type="button"
+            className={sort === "name" ? "active" : ""}
+            onClick={() => {
+              setSort("name");
+              setMenuOpen(false);
+            }}
+          >
+            {t("profiles.sortName")}
+          </button>
+          <button
+            type="button"
+            className={sort === "ping" ? "active" : ""}
+            onClick={() => {
+              setSort("ping");
+              setMenuOpen(false);
+            }}
+          >
+            {t("profiles.sortPing")}
+          </button>
+        </div>
+        <SheetAction
+          icon="folder_managed"
+          label={t("profiles.manageGroups")}
+          onClick={() => {
+            setMenuOpen(false);
+            onManageGroups();
+          }}
+        />
+        <SheetAction
+          icon={bulkMode ? "close" : "select_all"}
+          label={bulkMode ? t("profiles.closeBulk") : t("profiles.bulk")}
+          onClick={() => {
+            setMenuOpen(false);
+            onToggleBulk();
+          }}
+        />
+      </Sheet>
+    </>'''
+
+if not pt.rstrip().endswith("</>  );}") and "    </>\n  );\n}" not in pt:
+    raise SystemExit("Failed to find closing fragment in ProfilesToolbar.tsx")
+pt = pt.replace("    </>\n  );\n}", menu_sheet + "\n  );\n}", 1)
+pt_path.write_text(pt, encoding="utf-8")
+
+# 7b. Overview.tsx: Nothing OS Home Dashboard colors, modular telemetry, remove Quick Actions, normal Counter font
 ov_path = target / "frontend/src/features/overview/Overview.tsx"
 ov = ov_path.read_text(encoding="utf-8")
+
+ov = ov.replace('import { askRemoveUnreachable } from "../profiles/confirmations";\n', "", 1)
+ov = ov.replace('import { PingActionsSheet } from "../profiles/PingActionsSheet";\n', "", 1)
+
+ov = ov.replace(
+    '''export default function Overview({
+  onNavigate,
+  onOpenLogs,
+  onOpenBackup,
+}: {
+  onNavigate: (screen: "overview" | "profiles" | "subs" | "settings") => void;
+  onOpenLogs: () => void;
+  onOpenBackup: () => void;
+}) {''',
+    '''export default function Overview({
+  onNavigate,
+  onOpenLogs,
+}: {
+  onNavigate: (screen: "overview" | "profiles" | "subs" | "settings") => void;
+  onOpenLogs: () => void;
+  onOpenBackup?: () => void;
+}) {''',
+    1,
+)
+
+for dead_line in (
+    "  const testAll = useAppStore((s) => s.testAll);\n",
+    "  const speedTesting = useAppStore((s) => s.speedTesting);\n",
+    "  const removeUnreachable = useAppStore((s) => s.removeUnreachable);\n",
+    "  const selectBest = useAppStore((s) => s.selectBest);\n",
+    "  const [pingSheetOpen, setPingSheetOpen] = useState(false);\n",
+    "  const updateAllSubs = useAppStore((s) => s.updateAllSubs);\n",
+):
+    ov = ov.replace(dead_line, "", 1)
 
 ov = ov.replace(
     '                  : "transparent",',
@@ -259,6 +395,18 @@ ov = ov.replace(
     '                  /* Nothing OS: stark white Start CTA, Nothing Red Stop CTA */',
     1,
 )
+
+# Remove Quick Actions section + PingActionsSheet from Overview JSX
+ov, q_n = re.subn(
+    r'        <SectionLabel>\{t\("overview\.quickActions"\)\}</SectionLabel>.*?<PingActionsSheet.*?        />\n',
+    "",
+    ov,
+    count=1,
+    flags=re.DOTALL,
+)
+if q_n != 1:
+    raise SystemExit("Failed to remove QuickActions block from Overview.tsx")
+
 ov = ov.replace(
     '''    <Card onClick={onClick} style={{ cursor: "pointer", padding: 14, textAlign: "left" }}>
       <Icon name={icon} style={{ fontSize: 20, color: "var(--primary)" }} />
@@ -275,23 +423,18 @@ ov = ov.replace(
     </Card>''',
     1,
 )
-ov = ov.replace(
-    '''      <div
-        style={{
-          width: 38,
-          height: 38,
-          borderRadius: 11,
-          background: "var(--primary-container)",
-          color: "var(--on-primary-container)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flex: "0 0 auto",
-        }}
-      >''',
-    '      <div className="dl-quick-icon">',
-    1,
+
+# Remove unused QuickAction component at bottom of Overview.tsx
+ov, qa_n = re.subn(
+    r'\nfunction QuickAction\(.*?\}\n*$',
+    "\n",
+    ov,
+    count=1,
+    flags=re.DOTALL,
 )
+if qa_n != 1:
+    raise SystemExit("Failed to remove QuickAction helper from Overview.tsx")
+
 ov_path.write_text(ov, encoding="utf-8")
 PY
 

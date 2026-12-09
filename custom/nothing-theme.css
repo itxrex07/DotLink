@@ -1,13 +1,22 @@
 /* ==========================================================================
  * DotLink — Nothing OS Inspired Theme Overlay
  * Pure OLED black surfaces, 1px industrial hairlines, stark white controls,
- * Nothing Red (#D71921) accents, and bundled offline Doto / JetBrains Mono.
+ * Nothing Red (#D71921) accents, and bundled offline Doto / Space Grotesk /
+ * JetBrains Mono fonts.
  * ========================================================================== */
 
 @font-face {
   font-family: "Doto";
   src: url("./fonts/doto.ttf") format("truetype");
   font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("./fonts/space_grotesk.ttf") format("truetype");
+  font-weight: 300 700;
   font-style: normal;
   font-display: swap;
 }
@@ -68,7 +77,8 @@
   --hairline: rgba(255, 255, 255, 0.12);
 
   --font-display: "Doto", "JetBrains Mono", ui-monospace, monospace;
-  --font-ui: "Inter", "Roboto", system-ui, -apple-system, sans-serif;
+  --font-nothing: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-ui: "Space Grotesk", "Inter", "Roboto", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --card-radius: 20px;
@@ -77,6 +87,7 @@
 body {
   background: #000000;
   color: var(--on-surface);
+  font-family: var(--font-ui);
 }
 
 /* Subtle dot-matrix canvas texture on the app shell */
@@ -86,7 +97,7 @@ body {
   background-size: 16px 16px;
 }
 
-/* ---------- AppBar: Dot-Matrix on Large Hero, Single-Line Crisp Sans on Sub-pages ---------- */
+/* ---------- AppBar: Doto on Home Hero, Space Grotesk (NType vibe) on Sub-pages ---------- */
 .appbar.lg {
   min-height: 82px;
   padding-bottom: 12px;
@@ -114,17 +125,17 @@ body {
   box-shadow: 0 0 10px rgba(215, 25, 33, 0.7);
 }
 
-/* Sub-pages (Profiles, Subscriptions, Settings) stay strictly single-row */
+/* Sub-pages (Servers, Subscriptions, Settings) use Space Grotesk on 1 single line */
 .appbar:not(.lg) {
   padding-inline: 14px 8px;
-  min-height: 52px;
+  min-height: 54px;
 }
 
 .appbar:not(.lg) .appbar-title {
-  font-family: var(--font-ui);
-  font-size: clamp(18px, 4.6vw, 21px);
+  font-family: var(--font-nothing);
+  font-size: clamp(20px, 5vw, 23px);
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
   -webkit-line-clamp: 1;
   text-overflow: ellipsis;
@@ -132,11 +143,11 @@ body {
 
 @media (max-width: 480px) {
   .appbar:not(.lg) .appbar-actions {
-    gap: 0;
+    gap: 2px;
   }
   .appbar:not(.lg) .appbar-actions .icon-btn {
-    width: 35px;
-    height: 35px;
+    width: 36px;
+    height: 36px;
   }
   .appbar:not(.lg) .appbar-actions .icon-btn .material-symbols-rounded {
     font-size: 21px;
@@ -150,51 +161,12 @@ body {
   color: var(--on-surface-faint);
 }
 
-/* ---------- Compact Unified Profiles Filter Bar (Sort + Group on 1 Row) ---------- */
+/* ---------- Compact Single-Row Group Filter Bar (Sort moved to 3-dot menu) ---------- */
 .dl-filter-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 2px 16px 10px;
-}
-
-.dl-sort-seg {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: #0a0a0a;
-  padding: 2px;
-  gap: 2px;
-}
-
-.dl-sort-btn {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--on-surface-variant);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background var(--dur-fast), color var(--dur-fast);
-  white-space: nowrap;
-}
-
-.dl-sort-btn.active {
-  background: #ffffff;
-  color: #000000;
-}
-
-.dl-filter-divider {
-  width: 1px;
-  height: 18px;
-  background: rgba(255, 255, 255, 0.16);
-  flex-shrink: 0;
 }
 
 .dl-group-scroll {
@@ -213,7 +185,7 @@ body {
 
 .dl-group-scroll .chip {
   height: 30px;
-  padding: 0 11px;
+  padding: 0 12px;
   font-size: 12.5px;
   border-radius: 999px;
 }
@@ -253,12 +225,14 @@ body {
   }
 }
 
+/* Clean normal tabular numbers on the 3 Overview counter cards (no dot font) */
 .dl-counter-num {
-  font-family: var(--font-display);
-  font-size: 28px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 26px;
   font-weight: 700;
   line-height: 1.05;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.02em;
   color: #ffffff;
 }
 
@@ -269,19 +243,6 @@ body {
   text-transform: uppercase;
   color: var(--on-surface-faint);
   margin-top: 5px;
-}
-
-.dl-quick-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: #141414;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
 }
 
 /* Stopped state uses signature Nothing Red indicator dot */
