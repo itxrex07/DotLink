@@ -178,7 +178,124 @@ text = text.replace("Kasumi Proxy configuration deployment complete!", f"{brand}
 p.write_text(text, encoding="utf-8")
 PY
 
-# 7. Install split-CPU packaging & update manifest scripts
+# 7. UI Layout Enhancements (Unified Profiles filter row + Nothing OS Home Dashboard)
+python3 - "$TARGET" <<'PY'
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+
+# 7a. ProfilesToolbar.tsx: combine Sort + Group into one compact horizontal row
+pt_path = target / "frontend/src/features/profiles/ProfilesToolbar.tsx"
+pt = pt_path.read_text(encoding="utf-8")
+
+new_filter_block = '''      {/* Unified Sort + Group filter row */}
+      <div className="dl-filter-row">
+        <div className="dl-sort-seg" role="group" aria-label={t("profiles.filterSort")}>
+          <button
+            type="button"
+            className={`dl-sort-btn${sort === "name" ? " active" : ""}`}
+            onClick={() => setSort("name")}
+          >
+            {t("profiles.sortName")}
+          </button>
+          <button
+            type="button"
+            className={`dl-sort-btn${sort === "ping" ? " active" : ""}`}
+            onClick={() => setSort("ping")}
+          >
+            {t("profiles.sortPing")}
+          </button>
+        </div>
+        <span className="dl-filter-divider" aria-hidden="true" />
+        <div className="dl-group-scroll" role="group" aria-label={t("profiles.filterGroup")}>
+          <Chip active={groupFilter === "all"} onClick={() => setGroupFilter("all")}>
+            {t("profiles.filterAll")}
+          </Chip>
+          {groups.map((group) => (
+            <Chip
+              key={group.id}
+              active={groupFilter === group.id}
+              onClick={() => setGroupFilter(group.id)}
+            >
+              {group.name}
+            </Chip>
+          ))}
+        </div>
+      </div>
+
+'''
+
+import re
+pt_new, n = re.subn(
+    r'      \{/\* Sort row \*/\}.*?      \{bulkMode && \(',
+    new_filter_block + '      {bulkMode && (',
+    pt,
+    count=1,
+    flags=re.DOTALL,
+)
+if n != 1:
+    raise SystemExit("Failed to match ProfilesToolbar Sort+Group filter block")
+pt_path.write_text(pt_new, encoding="utf-8")
+
+# 7b. Overview.tsx: Nothing OS Home Dashboard colors, modular telemetry grid & Doto counters
+ov_path = target / "frontend/src/features/overview/Overview.tsx"
+ov = ov_path.read_text(encoding="utf-8")
+
+ov = ov.replace(
+    '                  : "transparent",',
+    '                  : "radial-gradient(110% 110% at 100% 0%, var(--nothing-red-soft), transparent 58%)",',
+    1,
+)
+ov = ov.replace(
+    '<div style={{ display: "flex", gap: 22, marginTop: 18, flexWrap: "wrap" }}>',
+    '<div className="dl-hero-stats">',
+    1,
+)
+ov = ov.replace(
+    '''                  ...(stoppable
+                    ? {}
+                    : { background: "var(--running)", color: "var(--on-running)" }),''',
+    '                  /* Nothing OS: stark white Start CTA, Nothing Red Stop CTA */',
+    1,
+)
+ov = ov.replace(
+    '''    <Card onClick={onClick} style={{ cursor: "pointer", padding: 14, textAlign: "left" }}>
+      <Icon name={icon} style={{ fontSize: 20, color: "var(--primary)" }} />
+      <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6, lineHeight: 1 }}>{n}</div>
+      <div style={{ fontSize: 12, color: "var(--on-surface-variant)", marginTop: 3 }}>{label}</div>
+    </Card>''',
+    '''    <Card onClick={onClick} style={{ cursor: "pointer", padding: 14, textAlign: "left" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+        <Icon name={icon} style={{ fontSize: 18, color: "var(--on-surface-variant)" }} />
+        <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--nothing-red)" }} />
+      </div>
+      <div className="dl-counter-num">{n}</div>
+      <div className="dl-counter-label">{label}</div>
+    </Card>''',
+    1,
+)
+ov = ov.replace(
+    '''      <div
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 11,
+          background: "var(--primary-container)",
+          color: "var(--on-primary-container)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          flex: "0 0 auto",
+        }}
+      >''',
+    '      <div className="dl-quick-icon">',
+    1,
+)
+ov_path.write_text(ov, encoding="utf-8")
+PY
+
+# 8. Install split-CPU packaging & update manifest scripts
 cp -f "$OVERLAY_ROOT/scripts/artifact-name.sh" "$TARGET/scripts/artifact-name.sh"
 cp -f "$OVERLAY_ROOT/scripts/package-release.sh" "$TARGET/scripts/package-release.sh"
 cp -f "$OVERLAY_ROOT/scripts/gen-update-json.sh" "$TARGET/scripts/gen-update-json.sh"

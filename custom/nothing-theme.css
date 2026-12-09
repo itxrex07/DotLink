@@ -32,17 +32,17 @@
   --on-primary-container-variant: #262626;
   --primary-dim: rgba(255, 255, 255, 0.35);
 
-  /* Status colors */
+  /* Status colors — Nothing OS high contrast */
   --running: #32d74b;
   --on-running: #000000;
-  --running-container: rgba(50, 215, 75, 0.16);
+  --running-container: rgba(50, 215, 75, 0.14);
   --on-running-container: #7cf292;
-  --running-accent: rgba(50, 215, 75, 0.16);
+  --running-accent: rgba(50, 215, 75, 0.14);
 
   --warn: #ffd60a;
-  --warn-container: rgba(255, 214, 10, 0.16);
+  --warn-container: rgba(255, 214, 10, 0.14);
   --on-warn-container: #ffe766;
-  --warn-accent: rgba(255, 214, 10, 0.14);
+  --warn-accent: rgba(255, 214, 10, 0.12);
 
   --error: #d71921;
   --on-error: #ffffff;
@@ -54,18 +54,18 @@
   --surface-dim: #000000;
   --surface: #070707;
   --sc-lowest: #050505;
-  --sc-low: #0d0d0d;
-  --sc: #131313;
-  --sc-high: #1b1b1b;
-  --sc-highest: #252525;
+  --sc-low: #0b0b0b;
+  --sc: #121212;
+  --sc-high: #1a1a1a;
+  --sc-highest: #242424;
 
   --on-surface: #ffffff;
-  --on-surface-variant: #a1a1aa;
-  --on-surface-faint: #6b6b73;
+  --on-surface-variant: #9e9ea7;
+  --on-surface-faint: #676770;
 
   --outline: #52525b;
   --outline-variant: rgba(255, 255, 255, 0.13);
-  --hairline: rgba(255, 255, 255, 0.11);
+  --hairline: rgba(255, 255, 255, 0.12);
 
   --font-display: "Doto", "JetBrains Mono", ui-monospace, monospace;
   --font-ui: "Inter", "Roboto", system-ui, -apple-system, sans-serif;
@@ -82,20 +82,26 @@ body {
 /* Subtle dot-matrix canvas texture on the app shell */
 .device {
   background-color: #000000;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
-/* Nothing OS Dot-Matrix headers */
+/* ---------- AppBar: Dot-Matrix on Large Hero, Single-Line Crisp Sans on Sub-pages ---------- */
+.appbar.lg {
+  min-height: 82px;
+  padding-bottom: 12px;
+}
+
 .appbar.lg .appbar-title {
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: clamp(24px, 6vw, 30px);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
 }
 
 .appbar.lg .appbar-title::after {
@@ -105,24 +111,116 @@ body {
   border-radius: 50%;
   background: var(--nothing-red);
   flex: 0 0 auto;
-  box-shadow: 0 0 10px rgba(215, 25, 33, 0.65);
+  box-shadow: 0 0 10px rgba(215, 25, 33, 0.7);
 }
 
-.appbar-title {
-  font-family: var(--font-display);
-  letter-spacing: 0.03em;
+/* Sub-pages (Profiles, Subscriptions, Settings) stay strictly single-row */
+.appbar:not(.lg) {
+  padding-inline: 14px 8px;
+  min-height: 52px;
+}
+
+.appbar:not(.lg) .appbar-title {
+  font-family: var(--font-ui);
+  font-size: clamp(18px, 4.6vw, 21px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  -webkit-line-clamp: 1;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 480px) {
+  .appbar:not(.lg) .appbar-actions {
+    gap: 0;
+  }
+  .appbar:not(.lg) .appbar-actions .icon-btn {
+    width: 35px;
+    height: 35px;
+  }
+  .appbar:not(.lg) .appbar-actions .icon-btn .material-symbols-rounded {
+    font-size: 21px;
+  }
 }
 
 .section-label {
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   color: var(--on-surface-faint);
 }
 
-/* Crisp industrial cards */
+/* ---------- Compact Unified Profiles Filter Bar (Sort + Group on 1 Row) ---------- */
+.dl-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 16px 10px;
+}
+
+.dl-sort-seg {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: #0a0a0a;
+  padding: 2px;
+  gap: 2px;
+}
+
+.dl-sort-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--dur-fast), color var(--dur-fast);
+  white-space: nowrap;
+}
+
+.dl-sort-btn.active {
+  background: #ffffff;
+  color: #000000;
+}
+
+.dl-filter-divider {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+}
+
+.dl-group-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dl-group-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.dl-group-scroll .chip {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  border-radius: 999px;
+}
+
+/* ---------- Crisp Industrial Cards & Nothing Dashboard Widgets ---------- */
 .card {
-  background: rgba(13, 13, 13, 0.94);
+  background: rgba(11, 11, 11, 0.95);
   border: 1px solid var(--hairline);
 }
 
@@ -132,15 +230,65 @@ body {
 }
 
 .card.tonal {
-  background: linear-gradient(180deg, #121212 0%, #0a0a0a 100%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, #111111 0%, #070707 100%);
+  border: 1px solid rgba(255, 255, 255, 0.17);
+}
+
+/* Nothing OS Hero Telemetry Grid */
+.dl-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #060606;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 440px) {
+  .dl-hero-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+  }
+}
+
+.dl-counter-num {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+}
+
+.dl-counter-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--on-surface-faint);
+  margin-top: 5px;
+}
+
+.dl-quick-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
 }
 
 /* Stopped state uses signature Nothing Red indicator dot */
 .state-dot.stop,
 .state-dot.stopped {
   background: var(--nothing-red);
-  box-shadow: 0 0 8px rgba(215, 25, 33, 0.55);
+  box-shadow: 0 0 8px rgba(215, 25, 33, 0.6);
 }
 
 /* Stark monochrome & Nothing Red buttons */
@@ -157,13 +305,13 @@ body {
 }
 
 .btn-tonal {
-  background: #1b1b1b;
+  background: #161616;
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .btn-tonal:hover {
-  background: #262626;
+  background: #222222;
 }
 
 .btn-outline {
@@ -215,6 +363,7 @@ body {
 /* Chips & segmented controls */
 .chip.active {
   background: #ffffff;
+  border-color: #ffffff;
   color: #000000;
   font-weight: 600;
 }
@@ -230,7 +379,7 @@ body {
 
 /* Bottom navigation & Desktop nav rail */
 .botnav {
-  background: rgba(8, 8, 8, 0.92);
+  background: rgba(8, 8, 8, 0.94);
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
@@ -305,13 +454,13 @@ textarea.input:focus {
 /* Protocol & engine badges in monochrome industrial look */
 .tag {
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #161616;
+  background: #141414;
   color: #e4e4e7;
 }
 
 .tag.engine-sing-box,
 .tag.engine-xray {
-  background: #121212;
+  background: #111111;
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.22);
 }
