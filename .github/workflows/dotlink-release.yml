@@ -13,6 +13,10 @@ on:
         description: "Force rebuild even if this tag is already released"
         type: boolean
         default: false
+      build_windows:
+        description: "Also build Windows desktop installers"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -113,7 +117,7 @@ jobs:
 
   windows:
     needs: check
-    if: needs.check.outputs.should_build == 'true'
+    if: needs.check.outputs.should_build == 'true' && (github.event_name == 'schedule' || (inputs.build_windows != false && inputs.build_windows != 'false'))
     runs-on: windows-latest
     steps:
       - name: Checkout DotLink overlay
@@ -233,7 +237,7 @@ jobs:
 
   publish:
     needs: [check, module, windows]
-    if: needs.check.outputs.should_build == 'true'
+    if: always() && needs.check.outputs.should_build == 'true' && needs.module.result == 'success' && (needs.windows.result == 'success' || needs.windows.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout DotLink repo
@@ -258,6 +262,16 @@ jobs:
             git push
           fi
 
+      - name: Collect release assets
+        run: |
+          mkdir -p release-out
+          cp release-files/dotlink-module-artifacts/*.zip release-out/
+          cp release-files/dotlink-module-artifacts/*.sha256 release-out/
+          if [ -d release-files/dotlink-windows-artifacts ]; then
+            cp release-files/dotlink-windows-artifacts/* release-out/
+          fi
+          ls -lh release-out/
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -269,8 +283,5 @@ jobs:
             ### Downloads
             - **Android (ARM64 — most phones):** `dotlink-module-arm64-v8a-${{ needs.check.outputs.tag }}.zip`
             - **Android (x86_64 — emulators/tablets):** `dotlink-module-x86_64-${{ needs.check.outputs.tag }}.zip`
-            - **Windows Installer / Portable:** `DotLink_*_x64-setup.exe`, `.msi`, `dotlink-windows-portable-${{ needs.check.outputs.tag }}.zip`
-          files: |
-            release-files/dotlink-module-artifacts/*.zip
-            release-files/dotlink-module-artifacts/*.sha256
-            release-files/dotlink-windows-artifacts/*
+            - **Windows (when built):** `DotLink_*_x64-setup.exe`, `.msi`, `dotlink-windows-portable-${{ needs.check.outputs.tag }}.zip`
+          files: release-out/*
