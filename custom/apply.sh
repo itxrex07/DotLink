@@ -444,4 +444,193 @@ cp -f "$OVERLAY_ROOT/scripts/package-release.sh" "$TARGET/scripts/package-releas
 cp -f "$OVERLAY_ROOT/scripts/gen-update-json.sh" "$TARGET/scripts/gen-update-json.sh"
 chmod +x "$TARGET/scripts/artifact-name.sh" "$TARGET/scripts/package-release.sh" "$TARGET/scripts/gen-update-json.sh"
 
+# 9. Settings responsiveness: optimistic UI writes + concurrent cached device_facts on Android
+python3 - "$TARGET" <<'PY'
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+
+# 9a. Optimistic settings & route mutations in frontend/src/store/useAppStore.ts
+store_path = target / "frontend/src/store/useAppStore.ts"
+store = store_path.read_text(encoding="utf-8")
+
+old_apply_settings = '        settings: mergeSettings(next.settings),'
+new_apply_settings = (
+    '        settings: settingsPatch\n'
+    '          ? { ...mergeSettings(next.settings), ...settingsPatch }\n'
+    '          : mergeSettings(next.settings),'
+)
+if old_apply_settings not in store:
+    raise SystemExit("Failed to find settings merge in applyState")
+store = store.replace(old_apply_settings, new_apply_settings, 1)
+
+old_write_settings = '''  let settingsPatch: Partial<AdvancedSettings> | null = null;
+  let settingsChain: Promise<void> = Promise.resolve();
+  const writeSettings = (patch: Partial<AdvancedSettings>): Promise<void> => {
+    const startsFlush = settingsPatch === null;
+    settingsPatch = { ...(settingsPatch ?? {}), ...patch };
+    if (startsFlush) {
+      settingsChain = settingsChain
+        .catch(() => {})
+        .then(() => {
+          const merged = settingsPatch ?? {};
+          settingsPatch = null;
+          return mutate({ kind: "setSettings", settings: { ...get().settings, ...merged } });
+        });
+    }
+    return settingsChain;
+  };'''
+
+new_write_settings = '''  let settingsPatch: Partial<AdvancedSettings> | null = null;
+  let settingsChain: Promise<void> = Promise.resolve();
+  let settingsSnapshot: AdvancedSettings | null = null;
+  let settingsWriteSeq = 0;
+  const writeSettings = (patch: Partial<AdvancedSettings>): Promise<void> => {
+    if (settingsSnapshot === null) settingsSnapshot = get().settings;
+    settingsWriteSeq += 1;
+    // Optimistically update store immediately so toggles/segmented controls respond with zero lag.
+    set((s) => ({ settings: { ...s.settings, ...patch } }));
+    const startsFlush = settingsPatch === null;
+    settingsPatch = { ...(settingsPatch ?? {}), ...patch };
+    if (startsFlush) {
+      settingsChain = settingsChain
+        .catch(() => {})
+        .then(() => {
+          const merged = settingsPatch ?? {};
+          settingsPatch = null;
+          const flushSeq = settingsWriteSeq;
+          return mutate({ kind: "setSettings", settings: { ...get().settings, ...merged } })
+            .catch((e: unknown) => {
+              if (flushSeq === settingsWriteSeq && settingsSnapshot) {
+                set({ settings: settingsSnapshot });
+              }
+              throw e;
+            })
+            .finally(() => {
+              if (flushSeq === settingsWriteSeq && settingsPatch === null) {
+                settingsSnapshot = null;
+              }
+            });
+        });
+    }
+    return settingsChain;
+  };'''
+
+if old_write_settings not in store:
+    raise SystemExit("Failed to find writeSettings in useAppStore.ts")
+store = store.replace(old_write_settings, new_write_settings, 1)
+
+old_save_route = '''    saveRoute(route) {
+      return mutate({ kind: "upsertRoute", route });
+    },'''
+new_save_route = '''    saveRoute(route) {
+      const prev = get().routes;
+      if (prev.some((r) => r.id === route.id)) {
+        set({ routes: prev.map((r) => (r.id === route.id ? route : r)) });
+      }
+      return mutate({ kind: "upsertRoute", route }).catch((e: unknown) => {
+        set({ routes: prev });
+        throw e;
+      });
+    },'''
+if old_save_route not in store:
+    raise SystemExit("Failed to find saveRoute in useAppStore.ts")
+store = store.replace(old_save_route, new_save_route, 1)
+
+store_path.write_text(store, encoding="utf-8")
+
+# 9b. Concurrent + cached Android device_facts so DNS & Connection does not stall state_write with 10 serial getprop spawns
+plat_path = target / "crates/kasumi-daemon/src/android/platform.rs"
+plat = plat_path.read_text(encoding="utf-8")
+
+old_facts = '''    async fn device_facts(&self) -> DeviceFacts {
+        let mut locale = getprop("persist.sys.locale").await;
+        if locale.is_empty() {
+            locale = getprop("ro.product.locale").await;
+        }
+        // Happ reports TV builds as their own OS.
+        let tv = getprop("ro.build.characteristics")
+            .await
+            .split(',')
+            .any(|c| c.trim() == "tv");
+        DeviceFacts {
+            os: if tv { "AndroidTV" } else { "Android" }.into(),
+            os_version: getprop("ro.build.version.release").await,
+            model: getprop("ro.product.model").await,
+            locale,
+            build: AndroidBuild {
+                manufacturer: getprop("ro.product.manufacturer").await,
+                brand: getprop("ro.product.brand").await,
+                device: getprop("ro.product.device").await,
+                product: getprop("ro.product.name").await,
+                board: getprop("ro.product.board").await,
+                hardware: getprop("ro.hardware").await,
+            },
+            desktop: None,
+        }
+    }'''
+
+new_facts = '''    async fn device_facts(&self) -> DeviceFacts {
+        static CACHE: tokio::sync::OnceCell<DeviceFacts> = tokio::sync::OnceCell::const_new();
+        CACHE
+            .get_or_init(|| async {
+                let (
+                    persist_locale,
+                    product_locale,
+                    characteristics,
+                    os_version,
+                    model,
+                    manufacturer,
+                    brand,
+                    device,
+                    product,
+                    board,
+                    hardware,
+                ) = tokio::join!(
+                    getprop("persist.sys.locale"),
+                    getprop("ro.product.locale"),
+                    getprop("ro.build.characteristics"),
+                    getprop("ro.build.version.release"),
+                    getprop("ro.product.model"),
+                    getprop("ro.product.manufacturer"),
+                    getprop("ro.product.brand"),
+                    getprop("ro.product.device"),
+                    getprop("ro.product.name"),
+                    getprop("ro.product.board"),
+                    getprop("ro.hardware"),
+                );
+                let locale = if persist_locale.is_empty() {
+                    product_locale
+                } else {
+                    persist_locale
+                };
+                // Happ reports TV builds as their own OS.
+                let tv = characteristics.split(',').any(|c| c.trim() == "tv");
+                DeviceFacts {
+                    os: if tv { "AndroidTV" } else { "Android" }.into(),
+                    os_version,
+                    model,
+                    locale,
+                    build: AndroidBuild {
+                        manufacturer,
+                        brand,
+                        device,
+                        product,
+                        board,
+                        hardware,
+                    },
+                    desktop: None,
+                }
+            })
+            .await
+            .clone()
+    }'''
+
+if old_facts not in plat:
+    raise SystemExit("Failed to find device_facts in android/platform.rs")
+plat = plat.replace(old_facts, new_facts, 1)
+plat_path.write_text(plat, encoding="utf-8")
+PY
+
 echo "✅ DotLink overlay applied cleanly."
