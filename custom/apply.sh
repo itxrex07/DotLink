@@ -167,6 +167,49 @@ for line in lines:
 prop.write_text("\n".join(out) + "\n", encoding="utf-8")
 PY
 
+# 5b. Sync Android module directory paths in Rust daemon & WebUI fallback with MODULE_ID
+python3 - "$TARGET" "$MODULE_ID" <<'PY'
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+mod_id = sys.argv[2]
+
+paths_rs = target / "crates/kasumi-daemon/src/android/paths.rs"
+p_src = paths_rs.read_text(encoding="utf-8")
+old_mod = "/data/adb/modules/kasumi-proxy"
+new_mod = f"/data/adb/modules/{mod_id}"
+count = p_src.count(old_mod)
+if count == 0:
+    raise SystemExit("Failed to find /data/adb/modules/kasumi-proxy in android/paths.rs")
+paths_rs.write_text(p_src.replace(old_mod, new_mod), encoding="utf-8")
+
+run_rs = target / "crates/kasumi-daemon/src/run.rs"
+r_src = run_rs.read_text(encoding="utf-8")
+old_exe = '"/data/adb/kasumi-proxy/bin/kasumi-proxy"'
+if old_exe in r_src:
+    run_rs.write_text(
+        r_src.replace(old_exe, f'"/data/adb/modules/{mod_id}/bin/kasumi-proxy"'),
+        encoding="utf-8",
+    )
+
+ksu_ts = target / "frontend/src/lib/ksu-webui.ts"
+k_src = ksu_ts.read_text(encoding="utf-8")
+if 'defaultId = "kasumi-proxy"' in k_src:
+    ksu_ts.write_text(
+        k_src.replace('defaultId = "kasumi-proxy"', f'defaultId = "{mod_id}"', 1),
+        encoding="utf-8",
+    )
+
+ws_ts = target / "frontend/src/lib/ws-rpc.ts"
+w_src = ws_ts.read_text(encoding="utf-8")
+if 'getModuleId("kasumi-proxy")' in w_src:
+    ws_ts.write_text(
+        w_src.replace('getModuleId("kasumi-proxy")', f'getModuleId("{mod_id}")', 1),
+        encoding="utf-8",
+    )
+PY
+
 # 6. Guard module/customize.sh against flashing the wrong CPU zip
 python3 - "$TARGET/module/customize.sh" "$BRAND_NAME" <<'PY'
 import sys
