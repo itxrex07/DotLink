@@ -1444,6 +1444,7 @@ import { type Translate, useT } from "../../i18n";
 import type { AppEntry } from "../../lib/bridge";
 import { bridge } from "../../lib/bridge-provider";
 import { fuzzyScore, NO_MATCH } from "../../lib/fuzzy";
+import { getRuntimeBridgeMode } from "../../lib/ksu-webui";
 import { useEscapeToClose } from "../../lib/useEscapeToClose";
 import { errorMessage } from "../../store/errors";
 import { useAppStore } from "../../store/useAppStore";
@@ -1474,8 +1475,13 @@ export default function AppFilterPage({
   const settings = useAppStore((s) => s.settings);
   const setSetting = useAppStore((s) => s.setSetting);
   const setAppFilterMode = useAppStore((s) => s.setAppFilterMode);
+  // Desktop: a core behind an external tun helper only sees the helper's connections.
+  // Android routes per-app by UID via iptables, so App Split is always available there.
+  const isDesktop = getRuntimeBridgeMode() === "tauri";
   const unavailable = useAppStore((s) =>
-    s.activeId ? s.coreResolutions[s.activeId]?.seesProcesses === false : false,
+    isDesktop && s.activeId
+      ? s.coreResolutions[s.activeId]?.seesProcesses === false
+      : false,
   );
 
   useEscapeToClose(!embedded && !!onBack, onBack ?? (() => {}));
@@ -1704,7 +1710,10 @@ export default function AppFilterPage({
             <button
               type="button"
               className="dl-split-add-btn"
-              onClick={() => setPickerOpen(true)}
+              onClick={() => {
+                setPickerOpen(true);
+                if (apps.length === 0 && !loading) loadApps();
+              }}
               disabled={unavailable}
             >
               <Icon name="add" style={{ fontSize: 17 }} />
@@ -1770,82 +1779,85 @@ export default function AppFilterPage({
         </>
       )}
 
-      <Sheet
-        open={pickerOpen}
-        full
-        title="Add App"
-        headRight={
-          <Chip active={showSystem} onClick={() => setShowSystem((v) => !v)}>
-            {t("appFilter.systemApp")}
-          </Chip>
-        }
-        onClose={() => setPickerOpen(false)}
-      >
-        <input
-          className="input"
-          placeholder={t("appFilter.search")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          style={{ marginBottom: 10 }}
-        />
-        {loading ? (
-          <div style={{ padding: 24, textAlign: "center", color: "var(--on-surface-faint)" }}>
-            {t("app.loading")}
-          </div>
-        ) : loadError ? (
-          <div style={{ padding: 24, textAlign: "center", color: "var(--on-surface-faint)" }}>
-            <div style={{ marginBottom: 12 }}>{t("appFilter.loadFailed", { error: loadError })}</div>
-            <Btn variant="outline" icon="refresh" onClick={loadApps}>
-              {t("common.retry")}
-            </Btn>
-          </div>
-        ) : pickerApps.length === 0 ? (
-          <div style={{ padding: 24, textAlign: "center", color: "var(--on-surface-faint)" }}>
-            {t("appFilter.empty")}
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {pickerApps.map((app) => {
-              const key = filterKey(app);
-              const picked = appFilter[key] === activeRule;
-              const pLabel = profileLabel(app, t);
-              return (
-                <ListRow
-                  key={key}
-                  icon={app.iconUrl ? undefined : app.system ? "shield_moon" : "android"}
-                  iconSlot={
-                    app.iconUrl ? (
-                      <img
-                        src={app.iconUrl}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        style={{ width: 36, height: 36, borderRadius: 10, flexShrink: 0 }}
-                      />
-                    ) : undefined
-                  }
-                  title={app.label ?? app.pkg}
-                  sub={[app.exe ?? app.pkg, pLabel, app.system ? t("appFilter.systemApp") : null]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  onClick={() => void setAppFilterMode(key, picked ? null : activeRule)}
-                  right={
-                    <Icon
-                      name={picked ? "check_circle" : "add_circle_outline"}
-                      style={{
-                        fontSize: 22,
-                        color: picked ? "var(--nothing-red)" : "var(--on-surface-faint)",
-                      }}
-                    />
-                  }
-                />
-              );
-            })}
-          </div>
-        )}
-      </Sheet>
       <div style={{ height: 16 }} />
     </div>
+  );
+
+  const pickerSheet = (
+    <Sheet
+      open={pickerOpen}
+      full
+      title="Add App"
+      headRight={
+        <Chip active={showSystem} onClick={() => setShowSystem((v) => !v)}>
+          {t("appFilter.systemApp")}
+        </Chip>
+      }
+      onClose={() => setPickerOpen(false)}
+    >
+      <input
+        className="input"
+        placeholder={t("appFilter.search")}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        style={{ marginBottom: 10 }}
+      />
+      {loading ? (
+        <div style={{ padding: 24, textAlign: "center", color: "var(--on-surface-faint)" }}>
+          {t("app.loading")}
+        </div>
+      ) : loadError ? (
+        <div style={{ padding: 24, textAlign: "center", color: "var(--on-surface-faint)" }}>
+          <div style={{ marginBottom: 12 }}>{t("appFilter.loadFailed", { error: loadError })}</div>
+          <Btn variant="outline" icon="refresh" onClick={loadApps}>
+            {t("common.retry")}
+          </Btn>
+        </div>
+      ) : pickerApps.length === 0 ? (
+        <div style={{ padding: 24, textAlign: "center", color: "var(--on-surface-faint)" }}>
+          {t("appFilter.empty")}
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {pickerApps.map((app) => {
+            const key = filterKey(app);
+            const picked = appFilter[key] === activeRule;
+            const pLabel = profileLabel(app, t);
+            return (
+              <ListRow
+                key={key}
+                icon={app.iconUrl ? undefined : app.system ? "shield_moon" : "android"}
+                iconSlot={
+                  app.iconUrl ? (
+                    <img
+                      src={app.iconUrl}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      style={{ width: 36, height: 36, borderRadius: 10, flexShrink: 0 }}
+                    />
+                  ) : undefined
+                }
+                title={app.label ?? app.pkg}
+                sub={[app.exe ?? app.pkg, pLabel, app.system ? t("appFilter.systemApp") : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+                onClick={() => void setAppFilterMode(key, picked ? null : activeRule)}
+                right={
+                  <Icon
+                    name={picked ? "check_circle" : "add_circle_outline"}
+                    style={{
+                      fontSize: 22,
+                      color: picked ? "var(--nothing-red)" : "var(--on-surface-faint)",
+                    }}
+                  />
+                }
+              />
+            );
+          })}
+        </div>
+      )}
+    </Sheet>
   );
 
   if (embedded) {
@@ -1855,6 +1867,7 @@ export default function AppFilterPage({
           <div className="dl-split-title">APP SPLIT</div>
         </div>
         {body}
+        {pickerSheet}
       </div>
     );
   }
@@ -1871,6 +1884,7 @@ export default function AppFilterPage({
         left={<IconBtn name="arrow_back" title={t("editor.cancel")} onClick={() => onBack?.()} />}
       />
       {body}
+      {pickerSheet}
     </div>
   );
 }

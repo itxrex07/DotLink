@@ -753,6 +753,11 @@ textarea.input:focus {
   background: #1d1d1d;
 }
 
+.dl-split-add-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .dl-split-list {
   display: flex;
   flex-direction: column;
