@@ -399,7 +399,7 @@ new_nav_items = '''  const navItems: Array<{
   }> = [
     { id: "overview", icon: "space_dashboard", labelKey: "nav.overview" },
     { id: "profiles", icon: "dns", labelKey: "nav.profiles" },
-    { id: "split", icon: "call_split", labelKey: "nav.split" },
+    { id: "split", icon: "alt_route", labelKey: "nav.split" },
     { id: "settings", icon: "tune", labelKey: "nav.settings" },
   ];'''
 
@@ -1028,7 +1028,7 @@ anchored_menu = '''      {menuRect &&
                   setMenuRect(null);
                 }}
               >
-                <Icon name="sort_by_alpha" />
+                <Icon name="swap_vert" />
                 <span style={{ flex: 1 }}>{t("profiles.sortName")}</span>
                 {sort === "name" && <Icon name="check" style={{ color: "var(--nothing-red)" }} />}
               </button>
@@ -1041,7 +1041,7 @@ anchored_menu = '''      {menuRect &&
                   setMenuRect(null);
                 }}
               >
-                <Icon name="network_ping" />
+                <Icon name="bolt" />
                 <span style={{ flex: 1 }}>{t("profiles.sortPing")}</span>
                 {sort === "ping" && <Icon name="check" style={{ color: "var(--nothing-red)" }} />}
               </button>
@@ -1095,7 +1095,7 @@ anchored_menu = '''      {menuRect &&
                   onBulkDedup();
                 }}
               >
-                <Icon name="content_cut" />
+                <Icon name="block" />
                 <span>{t("profiles.menu.removeDuplicates")}</span>
               </button>
               <button
@@ -1108,7 +1108,7 @@ anchored_menu = '''      {menuRect &&
                   onDeleteAllVisible();
                 }}
               >
-                <Icon name="delete_sweep" />
+                <Icon name="delete" />
                 <span>{t("profiles.menu.deleteAll")}</span>
               </button>
             </div>
@@ -1122,11 +1122,54 @@ if "    </>\n  );\n}" not in pt:
 pt = pt.replace("    </>\n  );\n}", anchored_menu + "\n  );\n}", 1)
 pt_path.write_text(pt, encoding="utf-8")
 
-# ProfileRow.tsx: remove standalone Edit pencil button, pass DOMRect to onMore
+# ProfileRow.tsx: remove standalone Edit pencil button, pass DOMRect to onMore, and mark active rows for contrast
 pr_path = target / "frontend/src/features/profiles/ProfileRow.tsx"
 pr = pr_path.read_text(encoding="utf-8")
 pr = pr.replace("  onEdit,\n", "", 1)
 pr = pr.replace("  onEdit: () => void;\n  onMore: () => void;", "  onMore: (rect: DOMRect) => void;", 1)
+pr = pr.replace(
+    '    <Card\n      className="flat"',
+    '    <Card\n      className={active ? "flat dl-row-active" : "flat"}',
+    1,
+)
+pr = pr.replace(
+    '''        <div
+          style={{
+            width: 4,
+            alignSelf: "stretch",
+            borderRadius: 3,
+            background: active ? "var(--primary)" : "transparent",
+            flex: "0 0 auto",
+          }}
+        />''',
+    '''        <div
+          className={active ? "dl-row-bar" : undefined}
+          style={{
+            width: 4,
+            alignSelf: "stretch",
+            borderRadius: 3,
+            background: active ? "var(--primary)" : "transparent",
+            flex: "0 0 auto",
+          }}
+        />''',
+    1,
+)
+pr = pr.replace(
+    '''            {active && (
+              <Icon
+                name="check_circle"
+                style={{ fontSize: 16, color: "var(--primary)", flex: "0 0 auto" }}
+              />
+            )}''',
+    '''            {active && (
+              <Icon
+                name="check_circle"
+                className="dl-row-check"
+                style={{ fontSize: 16, color: "var(--primary)", flex: "0 0 auto" }}
+              />
+            )}''',
+    1,
+)
 
 old_row_btns = '''      {!bulkMode && (
         <div
@@ -1169,7 +1212,9 @@ new_row_btns = '''      {!bulkMode && (
           style={{
             borderRadius: 0,
             width: 44,
-            borderLeft: "1px solid oklch(1 0 0 / 0.05)",
+            borderLeft: active
+              ? "1px solid rgba(0, 0, 0, 0.12)"
+              : "1px solid oklch(1 0 0 / 0.05)",
           }}
           onClick={(e) => onMore(e.currentTarget.getBoundingClientRect())}
           title={t("profiles.row.more")}
@@ -1619,15 +1664,16 @@ export default function AppFilterPage({
   };
 
   const modeLabel = captureMode === "none" ? "Proxy Only" : "Skip Proxy";
+  const deviceWord = isDesktop ? "device" : "phone";
   const statusSub = enabled
     ? `On · ${modeLabel} (${sortedSelectedKeys.length} selected)`
-    : "Off · Whole phone routes via active policy";
+    : `Off · Whole ${deviceWord} routes via active policy`;
 
   const body = (
     <div className="scroll">
       <div className="dl-split-toggle-card">
         <div className="dl-split-grid-ico">
-          <Icon name="grid_view" style={{ fontSize: 22 }} />
+          <Icon name="layers" style={{ fontSize: 22 }} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15.5, fontWeight: 700, color: "#ffffff" }}>Enable App Split</div>
@@ -1645,12 +1691,24 @@ export default function AppFilterPage({
         />
       </div>
 
+      {unavailable && (
+        <div className="dl-split-warn-banner" role="status">
+          <Icon
+            name="gpp_maybe"
+            style={{ fontSize: 19, color: "var(--warn)", flex: "0 0 auto", marginTop: 1 }}
+          />
+          <span style={{ flex: 1, minWidth: 0 }}>{t("appFilter.unavailableTun")}</span>
+        </div>
+      )}
+
       {!enabled ? (
         <div className="dl-split-empty-card">
           <div className="dl-split-empty-ico">
-            <Icon name="smartphone" style={{ fontSize: 24 }} />
+            <Icon name="devices" style={{ fontSize: 24 }} />
           </div>
-          <div className="dl-split-empty-title">Whole Phone Mode</div>
+          <div className="dl-split-empty-title">
+            {isDesktop ? "Whole Device Mode" : "Whole Phone Mode"}
+          </div>
           <div className="dl-split-empty-desc">
             Every installed app routes automatically through your selected Routing mode. Enable App
             Split to whitelist or bypass individual apps.
@@ -1661,12 +1719,6 @@ export default function AppFilterPage({
         </div>
       ) : (
         <>
-          {unavailable && (
-            <Card style={{ padding: 14, marginTop: 12 }}>
-              <div className="hint">{t("appFilter.unavailableTun")}</div>
-            </Card>
-          )}
-
           <div className="dl-split-pills" role="tablist" aria-label="App split mode">
             <button
               type="button"
@@ -1692,9 +1744,21 @@ export default function AppFilterPage({
 
           <div className="dl-split-mode-desc">
             {captureMode === "all"
-              ? "Apps listed below bypass the proxy directly; all other phone apps use the proxy."
-              : "Only the apps listed below use the proxy; all other phone apps connect directly."}
+              ? `Apps listed below bypass the proxy directly; all other ${deviceWord} apps use the proxy.`
+              : `Only the apps listed below use the proxy; all other ${deviceWord} apps connect directly.`}
           </div>
+
+          {loadError && !pickerOpen && (
+            <div className="dl-split-err-banner" role="alert">
+              <Icon name="error" style={{ fontSize: 18, color: "var(--error)", flex: "0 0 auto" }} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                {t("appFilter.loadFailed", { error: loadError })}
+              </span>
+              <Btn variant="outline" sm icon="refresh" onClick={loadApps}>
+                {t("common.retry")}
+              </Btn>
+            </div>
+          )}
 
           <div className="dl-split-section-head">
             <div>
@@ -1731,6 +1795,7 @@ export default function AppFilterPage({
             <div
               className="dl-split-list"
               style={unavailable ? { opacity: 0.5, pointerEvents: "none" } : undefined}
+              aria-disabled={unavailable || undefined}
             >
               {sortedSelectedKeys.map((key) => {
                 const app = appByKey.get(key);
@@ -1746,7 +1811,7 @@ export default function AppFilterPage({
                         <img src={app.iconUrl} alt="" loading="lazy" decoding="async" />
                       ) : (
                         <Icon
-                          name={app?.system ? "shield_moon" : "android"}
+                          name={app?.system ? "shield_moon" : "smart_toy"}
                           style={{ fontSize: 20, color: "var(--on-surface-variant)" }}
                         />
                       )}
@@ -1826,7 +1891,7 @@ export default function AppFilterPage({
             return (
               <ListRow
                 key={key}
-                icon={app.iconUrl ? undefined : app.system ? "shield_moon" : "android"}
+                icon={app.iconUrl ? undefined : app.system ? "shield_moon" : "smart_toy"}
                 iconSlot={
                   app.iconUrl ? (
                     <img
@@ -1845,7 +1910,7 @@ export default function AppFilterPage({
                 onClick={() => void setAppFilterMode(key, picked ? null : activeRule)}
                 right={
                   <Icon
-                    name={picked ? "check_circle" : "add_circle_outline"}
+                    name={picked ? "check_circle" : "add_circle"}
                     style={{
                       fontSize: 22,
                       color: picked ? "var(--nothing-red)" : "var(--on-surface-faint)",

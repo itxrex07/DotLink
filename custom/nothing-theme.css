@@ -71,6 +71,7 @@
   --on-surface: #ffffff;
   --on-surface-variant: #9e9ea7;
   --on-surface-faint: #676770;
+  --muted: #9e9ea7;
 
   --outline: #52525b;
   --outline-variant: rgba(255, 255, 255, 0.13);
@@ -866,5 +867,77 @@ textarea.input:focus {
 .dl-split-remove:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
+}
+
+/* ---------- High-contrast active ProfileRow & Settings selected row on white ---------- */
+.card.dl-row-active .dl-row-bar {
+  background: var(--nothing-red) !important;
+}
+
+.card.dl-row-active .dl-row-check {
+  color: var(--nothing-red) !important;
+}
+
+.card.dl-row-active .icon-btn {
+  color: #27272a;
+}
+
+.card.dl-row-active .icon-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: #000000;
+}
+
+.card.dl-row-active .ping-good {
+  color: #117a27;
+}
+
+.card.dl-row-active .ping-mid {
+  color: #9a6700;
+}
+
+.card.dl-row-active .ping-bad {
+  color: #b91c1c;
+}
+
+.card.dl-row-active .ping-na {
+  color: #52525b;
+}
+
+.card.dl-row-active .tag.tag-json {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.nav-row.selected .lr-icon {
+  background: rgba(0, 0, 0, 0.09);
+  color: #000000;
+}
+
+/* ---------- Split warning / error banners ---------- */
+.dl-split-warn-banner {
+  margin-top: 12px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--warn-container);
+  border: 1px solid rgba(255, 214, 10, 0.28);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--on-warn-container);
+  font-size: 12.5px;
+  line-height: 1.48;
+}
+
+.dl-split-err-banner {
+  margin-top: 12px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--error-container);
+  border: 1px solid rgba(215, 25, 33, 0.35);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--on-error-container);
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
